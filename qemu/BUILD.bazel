@@ -1,8 +1,45 @@
 load("@bazel_lib//:bzl_library.bzl", "bzl_library")
+load("@bazel_skylib//rules:common_settings.bzl", "string_flag", "string_list_flag")
 load("//qemu:declare_toolchains.bzl", "declare_system_target")
 load("//qemu/private:qemu_prebuilts.bzl", "qemu_prebuilt_aliases")
 
 declare_system_target()
+
+# Guest settings. A qemu_guest_platform sets them through its platform flags;
+# the defaults mean "no guest". Each one must also be in GUEST_SETTINGS in
+# //qemu/private:guest.bzl, which resets them for payloads.
+string_flag(
+    name = "machine",
+    build_setting_default = "",
+    visibility = ["//visibility:public"],
+)
+
+string_list_flag(
+    name = "accel",
+    build_setting_default = [],
+    visibility = ["//visibility:public"],
+)
+
+string_flag(
+    name = "append",
+    build_setting_default = "",
+    visibility = ["//visibility:public"],
+)
+
+[
+    label_flag(
+        name = name,
+        build_setting_default = "//qemu/private:no_guest_file",
+        visibility = ["//visibility:public"],
+    )
+    for name in [
+        "build_platform",
+        "guest_disk",
+        "guest_kernel",
+        "guest_initrd",
+        "guest_bios",
+    ]
+]
 
 # Public labels for the prebuilt QEMU binaries, for consumers that drive QEMU
 # from their own test harness or genrule and therefore need a plain
@@ -68,5 +105,15 @@ bzl_library(
         ":qemu_toolchain",
         "@bazel_skylib//lib:selects",
         "@bazel_skylib//rules:common_settings",
+    ],
+)
+
+bzl_library(
+    name = "defs",
+    srcs = ["defs.bzl"],
+    visibility = ["//visibility:public"],
+    deps = [
+        ":declare_toolchains",
+        "//qemu/private:guest",
     ],
 )
