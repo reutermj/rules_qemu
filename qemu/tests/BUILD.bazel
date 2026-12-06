@@ -1,0 +1,110 @@
+load("@bazel_lib//:bzl_library.bzl", "bzl_library")
+load("@bazel_skylib//rules:write_file.bzl", "write_file")
+load("//qemu:defs.bzl", "qemu_guest_platform", "qemu_system_test")
+load(":qemu_system_test_analysis.bzl", "platform_file", "qemu_system_test_analysis_suite")
+
+[
+    write_file(
+        name = basename.replace(".", "_"),
+        out = basename,
+        content = [basename],
+        tags = ["manual"],
+    )
+    for basename in [
+        "bios.bin",
+        "data.img",
+        "data.qcow2",
+        "guest_disk.img",
+        "guest_initrd.img",
+        "guest_vmlinuz.bin",
+        "initrd.img",
+        "kernel.bin",
+    ]
+]
+
+platform(
+    name = "linux_x86_64",
+    constraint_values = [
+        "@platforms//cpu:x86_64",
+        "@platforms//os:linux",
+    ],
+)
+
+# Leaves the CPU to the guest.
+platform(
+    name = "baremetal",
+    constraint_values = ["@platforms//os:none"],
+)
+
+# A guest that boots its own disk.
+qemu_guest_platform(
+    name = "x86_disk",
+    accel = [
+        "kvm",
+        "tcg",
+    ],
+    append = "console=ttyS0",
+    base = ":linux_x86_64",
+    disk = ":guest_disk.img",
+    machine = "pc",
+    system_target = "x86_64-softmmu",
+)
+
+# A guest that boots a kernel with firmware.
+qemu_guest_platform(
+    name = "arm_kernel",
+    append = "earlycon",
+    base = ":baremetal",
+    bios = ":bios.bin",
+    initrd = ":guest_initrd.img",
+    kernel = ":guest_vmlinuz.bin",
+    system_target = "aarch64-softmmu",
+)
+
+# The tests below are only analyzed. Building them would fetch the emulator.
+qemu_system_test(
+    name = "disk_guest",
+    append = "msg='hi'",
+    drives = [
+        ":data.qcow2",
+        ":data.img",
+    ],
+    env = {"QEMU_AUDIO_DRV": "none"},
+    env_inherit = ["HOME"],
+    guest = ":x86_disk",
+    qemu_args = [
+        "-device",
+        "isa-debug-exit,iobase=0xf4,iosize=0x01",
+    ],
+    tags = ["manual"],
+)
+
+qemu_system_test(
+    name = "kernel_guest",
+    guest = ":arm_kernel",
+    initrd = ":initrd.img",
+    kernel = ":kernel.bin",
+    success_exit_code = 67,
+    tags = ["manual"],
+)
+
+# The target-side files as a plain --platforms=<base> build builds them.
+platform_file(
+    name = "plain_data_qcow2",
+    platform = ":linux_x86_64",
+    target = ":data.qcow2",
+)
+
+platform_file(
+    name = "plain_kernel",
+    platform = ":baremetal",
+    target = ":kernel.bin",
+)
+
+qemu_system_test_analysis_suite(name = "qemu_system_test_analysis")
+
+bzl_library(
+    name = "qemu_system_test_analysis_bzl",
+    srcs = ["qemu_system_test_analysis.bzl"],
+    deps = ["@bazel_skylib//lib:unittest"],
+)
