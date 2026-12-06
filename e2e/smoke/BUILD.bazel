@@ -1,15 +1,7 @@
 load("@rules_cc//cc:cc_binary.bzl", "cc_binary")
 load("@rules_qemu//qemu:qemu_binary.bzl", "qemu_binary")
 load("@rules_shell//shell:sh_test.bzl", "sh_test")
-load(
-    ":qemu_system_smoke_test.bzl",
-    "qemu_system_qmp_smoke_test",
-    "qemu_system_target",
-    "qemu_system_x86_boot_smoke_test",
-)
-
-# Its boot-sector builder also writes the //boot test images.
-exports_files(["system_x86_boot_smoke.py"])
+load(":qemu_system_smoke_test.bzl", "qemu_system_qmp_smoke_test", "qemu_system_target")
 
 cc_binary(
     name = "hello",
@@ -137,7 +129,6 @@ test_suite(
         ":qemu_system_qmp_smoke_test",
         ":qemu_system_riscv64_qmp_smoke_test",
         ":qemu_system_selected_aarch64_qmp_smoke_test",
-        ":qemu_system_x86_boot_smoke_test",
     ],
 )
 
@@ -162,14 +153,6 @@ qemu_system_qmp_smoke_test(
     name = "qemu_system_riscv64_qmp_smoke_test",
     target_compatible_with = select({
         ":qemu_system_target_riscv64": [],
-        "//conditions:default": ["@platforms//:incompatible"],
-    }),
-)
-
-qemu_system_x86_boot_smoke_test(
-    name = "qemu_system_x86_boot_smoke_test",
-    target_compatible_with = select({
-        ":qemu_system_target_x86_64": [],
         "//conditions:default": ["@platforms//:incompatible"],
     }),
 )

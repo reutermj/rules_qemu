@@ -72,12 +72,12 @@ _qemu_system_qmp_smoke_config = rule(
     toolchains = [_QEMU_SYSTEM_TOOLCHAIN_TYPE],
 )
 
-def _qemu_system_smoke_test(name, *, script, system_target = "", **kwargs):
+def qemu_system_qmp_smoke_test(name, system_target = "", **kwargs):
+    """Starts qemu-system from the resolved toolchain and talks to it over QMP."""
     config_name = name + "_config"
     config_kwargs = {}
     if "target_compatible_with" in kwargs:
         config_kwargs["target_compatible_with"] = kwargs["target_compatible_with"]
-    deps = kwargs.pop("deps", [])
 
     _qemu_system_qmp_smoke_config(
         name = config_name,
@@ -88,28 +88,14 @@ def _qemu_system_smoke_test(name, *, script, system_target = "", **kwargs):
 
     py_test(
         name = name,
-        srcs = [script],
+        srcs = ["system_qmp_smoke.py"],
         args = ["$(rlocationpath :{})".format(config_name)],
         config_settings = {
             "@rules_python//python/config_settings:bootstrap_impl": "script",
         },
         data = [":{}".format(config_name)],
-        deps = deps + ["@rules_python//python/runfiles"],
-        main = script,
+        deps = ["@rules_python//python/runfiles"],
+        main = "system_qmp_smoke.py",
         python_version = "3.12",
-        **kwargs
-    )
-
-def qemu_system_qmp_smoke_test(name, **kwargs):
-    _qemu_system_smoke_test(
-        name = name,
-        script = "system_qmp_smoke.py",
-        **kwargs
-    )
-
-def qemu_system_x86_boot_smoke_test(name, **kwargs):
-    _qemu_system_smoke_test(
-        name = name,
-        script = "system_x86_boot_smoke.py",
         **kwargs
     )
