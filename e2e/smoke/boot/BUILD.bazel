@@ -4,14 +4,8 @@ load("@rules_shell//shell:sh_test.bzl", "sh_test")
 
 py_binary(
     name = "boot_images",
-    srcs = [
-        "boot_images.py",
-        "//:system_x86_boot_smoke.py",
-    ],
-    imports = [".."],
-    main = "boot_images.py",
+    srcs = ["boot_images.py"],
     python_version = "3.12",
-    deps = ["@rules_python//python/runfiles"],
 )
 
 genrule(

@@ -286,8 +286,9 @@ multiple target platforms with the published LLVM toolchain, runs them through
 `qemu_binary`, and starts `qemu-system` through QMP with the hermetic
 `share/qemu` data path. It also starts a `qemu-system-riscv64` QMP smoke target
 from the default host-configured test package to exercise explicit guest
-selection, and runs an `sh_test` that reaches the prebuilts through the public
-`@rules_qemu//qemu` labels instead of a toolchain.
+selection, runs an `sh_test` that reaches the prebuilts through the public
+`@rules_qemu//qemu` labels instead of a toolchain, and boots x86 boot-sector
+disk images with `qemu_system_test` in `//boot`.
 
 ## Roadmap
 
