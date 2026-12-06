@@ -1,0 +1,245 @@
+load("@rules_qemu//qemu:defs.bzl", "qemu_guest_platform")
+
+# buildifier: disable=bzl-visibility
+load("@rules_qemu//qemu/private:guest.bzl", "qemu_guest_payload")
+load("@rules_shell//shell:sh_test.bzl", "sh_test")
+load(
+    ":guest_test.bzl",
+    "config_probe",
+    "failure_test",
+    "guest_settings_test",
+    "guest_view",
+    "platform_view",
+    "shared_config_test",
+)
+
+# Ordinary platforms that guests run.
+platform(
+    name = "linux_x86_64",
+    constraint_values = [
+        "@platforms//cpu:x86_64",
+        "@platforms//os:linux",
+    ],
+)
+
+platform(
+    name = "linux_aarch64",
+    constraint_values = [
+        "@platforms//cpu:aarch64",
+        "@platforms//os:linux",
+    ],
+)
+
+# Leaves the CPU to the guest.
+platform(
+    name = "baremetal",
+    constraint_values = ["@platforms//os:none"],
+)
+
+alias(
+    name = "linux_x86_64_alias",
+    actual = ":linux_x86_64",
+)
+
+# Two guests on one base. The first sets every guest setting, so the shared
+# configuration test covers the whole reset list.
+qemu_guest_platform(
+    name = "ubuntu",
+    accel = [
+        "kvm",
+        "tcg",
+    ],
+    append = "console=ttyS0 root=/dev/vda",
+    base = ":linux_x86_64",
+    bios = "images/bios.bin",
+    disk = "images/ubuntu.img",
+    initrd = "images/initrd.img",
+    kernel = "images/vmlinuz",
+    machine = "pc",
+    system_target = "x86_64-softmmu",
+)
+
+qemu_guest_platform(
+    name = "debian",
+    base = ":linux_x86_64",
+    disk = "images/debian.img",
+    system_target = "x86_64-softmmu",
+)
+
+qemu_guest_platform(
+    name = "arm",
+    base = ":baremetal",
+    disk = "images/arm.img",
+    system_target = "aarch64-softmmu",
+)
+
+# Guests whose payloads fail.
+qemu_guest_platform(
+    name = "aliased_base",
+    base = ":linux_x86_64_alias",
+    system_target = "x86_64-softmmu",
+)
+
+qemu_guest_platform(
+    name = "wrong_cpu",
+    base = ":linux_aarch64",
+    system_target = "x86_64-softmmu",
+)
+
+config_probe(
+    name = "probe",
+    testonly = True,
+)
+
+sh_test(
+    name = "payload_test",
+    srcs = ["payload_test.sh"],
+)
+
+qemu_guest_payload(
+    name = "probe.payload",
+    testonly = True,
+    payload = ":probe",
+)
+
+qemu_guest_payload(
+    name = "payload_test.payload",
+    testonly = True,
+    payload = ":payload_test",
+)
+
+[
+    guest_view(
+        name = "{}_view".format(guest),
+        testonly = True,
+        guest = ":" + guest,
+        helper = ":probe.payload",
+    )
+    for guest in [
+        "ubuntu",
+        "debian",
+        "arm",
+    ]
+]
+
+[
+    guest_view(
+        name = "{}_view".format(guest),
+        testonly = True,
+        guest = ":" + guest,
+        helper = ":probe.payload",
+        tags = ["manual"],
+    )
+    for guest in [
+        "aliased_base",
+        "wrong_cpu",
+    ]
+]
+
+guest_view(
+    name = "ubuntu_test_view",
+    testonly = True,
+    guest = ":ubuntu",
+    helper = ":payload_test.payload",
+)
+
+platform_view(
+    name = "plain_linux_x86_64",
+    testonly = True,
+    platform = ":linux_x86_64",
+    target = ":probe",
+)
+
+platform_view(
+    name = "plain_baremetal",
+    testonly = True,
+    platform = ":baremetal",
+    target = ":probe",
+)
+
+shared_config_test(
+    name = "linux_payload_shared_config_test",
+    plain = ":plain_linux_x86_64",
+    views = [
+        ":ubuntu_view",
+        ":debian_view",
+    ],
+)
+
+shared_config_test(
+    name = "baremetal_payload_shared_config_test",
+    plain = ":plain_baremetal",
+    views = [":arm_view"],
+)
+
+guest_settings_test(
+    name = "ubuntu_settings_test",
+    expected = json.encode({
+        "accel": [
+            "kvm",
+            "tcg",
+        ],
+        "append": "console=ttyS0 root=/dev/vda",
+        "bios": "bios.bin",
+        "disk": "ubuntu.img",
+        "emulator": "qemu-system-x86_64",
+        "initrd": "initrd.img",
+        "kernel": "vmlinuz",
+        "machine": "pc",
+        "payload": "@@//guest:probe",
+        "system_target": "x86_64-softmmu",
+    }),
+    view = ":ubuntu_view",
+)
+
+guest_settings_test(
+    name = "debian_settings_test",
+    expected = json.encode({
+        "accel": ["tcg"],
+        "append": "",
+        "bios": None,
+        "disk": "debian.img",
+        "emulator": "qemu-system-x86_64",
+        "initrd": None,
+        "kernel": None,
+        "machine": "q35",
+        "system_target": "x86_64-softmmu",
+    }),
+    view = ":debian_view",
+)
+
+guest_settings_test(
+    name = "arm_settings_test",
+    expected = json.encode({
+        "disk": "arm.img",
+        "emulator": "qemu-system-aarch64",
+        "machine": "virt",
+        "system_target": "aarch64-softmmu",
+    }),
+    view = ":arm_view",
+)
+
+# A test target works as a payload.
+guest_settings_test(
+    name = "test_payload_settings_test",
+    expected = json.encode({"payload": "@@//guest:payload_test"}),
+    view = ":ubuntu_test_view",
+)
+
+failure_test(
+    name = "no_guest_selected_test",
+    message = "no guest selected",
+    target_under_test = ":probe.payload",
+)
+
+failure_test(
+    name = "aliased_base_test",
+    message = "is not a platform target",
+    target_under_test = ":aliased_base_view",
+)
+
+failure_test(
+    name = "wrong_cpu_test",
+    message = "has CPU aarch64, but system_target x86_64-softmmu runs x86_64",
+    target_under_test = ":wrong_cpu_view",
+)
