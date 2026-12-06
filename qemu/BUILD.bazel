@@ -115,5 +115,6 @@ bzl_library(
     deps = [
         ":declare_toolchains",
         "//qemu/private:guest",
+        "//qemu/private:system",
     ],
 )

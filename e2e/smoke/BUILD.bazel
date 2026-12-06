@@ -8,6 +8,9 @@ load(
     "qemu_system_x86_boot_smoke_test",
 )
 
+# Its boot-sector builder also writes the //boot test images.
+exports_files(["system_x86_boot_smoke.py"])
+
 cc_binary(
     name = "hello",
     srcs = ["hello.c"],

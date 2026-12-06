@@ -7,8 +7,11 @@ load(
     "SYSTEM_TARGET_CPUS",
     _QemuGuestInfo = "QemuGuestInfo",
 )
+load("//qemu/private:system.bzl", _qemu_system_test = "qemu_system_test")
 
 QemuGuestInfo = _QemuGuestInfo
+
+qemu_system_test = _qemu_system_test
 
 def _flag(attr_name, value):
     return "--{}={}".format(GUEST_SETTINGS[attr_name].flag, value)
