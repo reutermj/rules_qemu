@@ -29,6 +29,12 @@ bzl_library(
     ],
 )
 
+bzl_library(
+    name = "system",
+    srcs = ["system.bzl"],
+    deps = [":guest"],
+)
+
 # Value of the guest label flags outside a guest.
 filegroup(
     name = "no_guest_file",
@@ -37,5 +43,10 @@ filegroup(
 
 guest_base_probe(
     name = "guest_base_probe",
+    visibility = ["//visibility:public"],
+)
+
+exports_files(
+    ["qemu_system_runner.sh.tpl"],
     visibility = ["//visibility:public"],
 )
