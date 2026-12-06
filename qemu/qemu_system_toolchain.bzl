@@ -3,7 +3,7 @@
 QemuSystemToolchainInfo = provider(
     doc = "QEMU system-mode emulator toolchain.",
     fields = {
-        "accel": "Default QEMU accelerator hint.",
+        "accel": "Default list of QEMU accelerators, tried in order.",
         "machine": "Default QEMU machine type hint.",
         "qemu_img": "The qemu-img executable file.",
         "qemu_system": "The qemu-system-* executable file.",
@@ -45,9 +45,9 @@ def _qemu_system_toolchain_impl(ctx):
 qemu_system_toolchain = rule(
     implementation = _qemu_system_toolchain_impl,
     attrs = {
-        "accel": attr.string(
-            default = "tcg",
-            doc = "Default QEMU accelerator hint.",
+        "accel": attr.string_list(
+            default = ["kvm", "tcg"],
+            doc = "QEMU accelerators, tried in order. A guest that sets its own replaces them.",
         ),
         "machine": attr.string(
             mandatory = True,

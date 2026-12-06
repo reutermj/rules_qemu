@@ -4,6 +4,10 @@
 # code, the message it prints, and the serial.log it writes. With
 # STOP_AFTER_SERIAL set, sends SIGTERM once that text is on the console and
 # checks that QEMU is gone.
+#
+# EXPECTED_ACCEL checks the accelerator QEMU ended up with. "tcg" means QEMU
+# never tried KVM. "kvm_or_tcg" means KVM when /dev/kvm is usable and the
+# guest's GUEST_ARCH is the host's, and a fallback to TCG otherwise.
 
 set -euo pipefail
 
@@ -45,6 +49,22 @@ fi
 if [[ -n "${EXPECTED_STDERR:-}" ]]; then
   grep -qF "${EXPECTED_STDERR}" "${stderr}" || fail "stderr lacks '${EXPECTED_STDERR}'"
 fi
+case "${EXPECTED_ACCEL:-}" in
+  "") ;;
+  tcg)
+    if grep -qi kvm "${stderr}"; then fail "QEMU tried KVM, expected TCG only"; fi
+    ;;
+  kvm_or_tcg)
+    if [[ "$(uname -m)" == "${GUEST_ARCH}" && -r /dev/kvm && -w /dev/kvm ]]; then
+      if grep -qF "falling back to tcg" "${stderr}"; then fail "QEMU fell back to TCG with a usable /dev/kvm"; fi
+      echo "accelerator: kvm"
+    else
+      grep -qF "falling back to tcg" "${stderr}" || fail "QEMU did not fall back to TCG without usable KVM"
+      echo "accelerator: tcg (fallback)"
+    fi
+    ;;
+  *) fail "unknown EXPECTED_ACCEL ${EXPECTED_ACCEL}" ;;
+esac
 if [[ -n "${EXPECTED_SERIAL:-}" ]]; then
   grep -qF "${EXPECTED_SERIAL}" "${serial}" || fail "serial.log lacks '${EXPECTED_SERIAL}'"
 fi

@@ -199,8 +199,48 @@ my_rule = rule(
 The corresponding `QemuSystemToolchainInfo` provider is available from
 `@rules_qemu//qemu:qemu_system_toolchain.bzl`. It includes the selected
 `qemu-system-*` binary, `qemu-img`, the `share/qemu` data directory for
-locating `-L`, and target metadata such as `machine`,
+locating `-L`, and target metadata such as `machine`, `accel`,
 `system_target`, and `target_arch`.
+
+### Accelerators
+
+System toolchains default to `accel = ["kvm", "tcg"]`, passed to QEMU as
+`-accel kvm -accel tcg`. QEMU uses KVM when it can and otherwise prints
+`falling back to tcg` and runs under TCG, so the same target works on any
+host. KVM can't run a guest of another architecture, such as an aarch64 guest
+on an x86_64 host, so those always fall back.
+
+A guest's `accel` replaces the toolchain's. Set `["tcg"]` for runs that don't
+depend on the host, for example to compare timings across machines.
+
+```starlark
+qemu_guest_platform(
+    name = "x86_tcg",
+    accel = ["tcg"],
+    base = ":baremetal",
+    system_target = "x86_64-softmmu",
+)
+```
+
+A `system_toolchain` tag sets the default for the toolchains it declares:
+
+```starlark
+qemu.system_toolchain(
+    accel = ["tcg"],
+    system_target = "riscv64-softmmu",
+    target_settings = ["//config:qemu_system_riscv64"],
+)
+```
+
+- KVM needs `/dev/kvm` to be readable and writable by the user running the
+  test. Bazel's default `linux-sandbox` mounts the host's `/dev`, so tests see
+  it. With `--experimental_use_hermetic_linux_sandbox`, add
+  `--sandbox_add_mount_pair=/dev/kvm`.
+- Remote execution workers usually have no `/dev/kvm`, so tests there run
+  under TCG.
+- `-cpu host` requires KVM and makes QEMU exit after it falls back to TCG. Use
+  `-cpu max` when TCG may be used; it gives the host's features under KVM and
+  every emulated feature under TCG.
 
 ## Prebuilt Binary Labels
 

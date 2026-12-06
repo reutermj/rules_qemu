@@ -121,20 +121,21 @@ def _system_toolchain_entries(module_ctx):
             key = (tag.system_target, tuple(target_settings))
             if key in seen_toolchains:
                 previous = seen_toolchains[key]
-                if previous != (tag.machine, tag.target_arch):
+                if previous != (tag.machine, tag.target_arch, tag.accel):
                     fail("QEMU system toolchain {} with target_settings {} declared with conflicting metadata".format(
                         tag.system_target,
                         target_settings,
                     ))
                 continue
 
-            seen_toolchains[key] = (tag.machine, tag.target_arch)
+            seen_toolchains[key] = (tag.machine, tag.target_arch, tag.accel)
             name = "system_{}_{}".format(len(entries), tag.system_target.replace("-", "_"))
             target_settings_repr = "\n".join([
                 '            "{}",'.format(target_setting)
                 for target_setting in target_settings
             ])
             entries.append("""    {{
+        "accel": {accel},
         "machine": "{machine}",
         "name": "{name}",
         "system_target": "{system_target}",
@@ -143,6 +144,7 @@ def _system_toolchain_entries(module_ctx):
 {target_settings}
         ],
     }},""".format(
+                accel = repr(tag.accel),
                 machine = tag.machine,
                 name = name,
                 system_target = tag.system_target,
@@ -270,6 +272,9 @@ def _qemu_impl(module_ctx):
 
 _SYSTEM_TOOLCHAIN_TAG = tag_class(
     attrs = {
+        "accel": attr.string_list(
+            doc = "QEMU accelerators for this system target, tried in order. Defaults to `[\"kvm\", \"tcg\"]`: QEMU uses KVM when it can and falls back to TCG. Set `[\"tcg\"]` for reproducible runs.",
+        ),
         "machine": attr.string(
             doc = "Default machine hint for this QEMU system target. Defaults to rules_qemu's target metadata.",
         ),

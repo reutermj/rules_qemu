@@ -183,7 +183,7 @@ def _qemu_guest_payload_impl(ctx):
     payload = ctx.attr.payload[0] if ctx.attr.payload else None
     return [
         QemuGuestInfo(
-            accel = ctx.attr._accel[BuildSettingInfo].value or [toolchain.accel],
+            accel = ctx.attr._accel[BuildSettingInfo].value or toolchain.accel,
             append = ctx.attr._append[BuildSettingInfo].value,
             bios = _single_file(ctx, "_bios"),
             data_anchor = toolchain.system_data_anchor,

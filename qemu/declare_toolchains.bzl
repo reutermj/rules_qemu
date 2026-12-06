@@ -79,6 +79,9 @@ SYSTEM_TARGET_TO_QEMU_SYSTEM = {
     ),
 }
 
+# QEMU tries KVM and falls back to TCG by itself when KVM is unusable.
+DEFAULT_ACCEL = ["kvm", "tcg"]
+
 _SYSTEM_TARGET_FLAG = Label("//qemu:system_target")
 _UNSET_SYSTEM_TARGET = "_system_target_unset"
 
@@ -158,7 +161,8 @@ def declare_system_toolchains(*, exec_platforms, system_toolchains = None):
         exec_platforms: Iterable of `(os, cpu)` pairs for the execution platform.
         system_toolchains: Iterable of dictionaries with `name`,
             `system_target`, and `target_settings` fields. `machine` and
-            `target_arch` may optionally override rules_qemu metadata. If omitted,
+            `target_arch` may optionally override rules_qemu metadata, and
+            `accel` may replace the default accelerators, `["kvm", "tcg"]`. If omitted,
             registers the defaults for all explicitly requested guests.
     """
     defaults = system_toolchains == None
@@ -188,6 +192,7 @@ def declare_system_toolchains(*, exec_platforms, system_toolchains = None):
             name = "qemu_system_{}_on_{}_{}".format(system_toolchain["name"], exec_os, exec_cpu)
             repo_system_target = system_target.replace("-", "_")
             machine = system_toolchain.get("machine") or qemu_system.machine
+            accel = system_toolchain.get("accel") or DEFAULT_ACCEL
             target_arch = system_toolchain.get("target_arch") or qemu_system.target_arch
             guest_setting = _system_target_setting(system_target)
             if not defaults:
@@ -196,6 +201,7 @@ def declare_system_toolchains(*, exec_platforms, system_toolchains = None):
 
             qemu_system_toolchain(
                 name = name,
+                accel = accel,
                 machine = machine,
                 qemu_img = "@qemu_img_prebuilt_linux_{}//:qemu-img".format(repo_arch),
                 qemu_system = "@qemu_system_bin_prebuilt_linux_{}_{}//:{}".format(repo_arch, repo_system_target, qemu_system.binary),
