@@ -1,5 +1,6 @@
 load("@rules_cc//cc:cc_binary.bzl", "cc_binary")
-load("@rules_qemu//qemu:qemu_binary.bzl", "qemu_binary")
+load("@rules_cc//cc:cc_test.bzl", "cc_test")
+load("@rules_qemu//qemu:qemu_binary.bzl", "qemu_binary", "qemu_test")
 load("@rules_shell//shell:sh_test.bzl", "sh_test")
 load(
     ":qemu_system_smoke_test.bzl",
@@ -64,6 +65,60 @@ config_setting(
     )
     for name in SMOKE_PLATFORMS
 ]
+
+# The guest tests only pass under qemu_test, so they are manual on the host.
+GUEST_TEST_PLATFORMS = {
+    "aarch64": "@llvm//platforms:linux_aarch64_musl",
+    "riscv64": "@llvm//platforms:linux_riscv64_musl",
+}
+
+[
+    cc_test(
+        name = "guest_{}_test_binary".format(machine),
+        srcs = ["guest_test.c"],
+        env = {"EXPECTED_MACHINE": machine},
+        # The musl guests link statically; cc_test links dynamically by default.
+        linkstatic = True,
+        tags = ["manual"],
+    )
+    for machine in GUEST_TEST_PLATFORMS
+]
+
+[
+    qemu_test(
+        name = "guest_{}_test".format(machine),
+        tags = ["no-remote"],
+        target_platform = platform,
+        test = ":guest_{}_test_binary".format(machine),
+    )
+    for machine, platform in GUEST_TEST_PLATFORMS.items()
+]
+
+cc_test(
+    name = "failing_guest_test_binary",
+    srcs = ["failing_guest_test.c"],
+    linkstatic = True,
+    tags = ["manual"],
+)
+
+# Fails by design; failing_guest_exit_code_test runs it and checks the code.
+qemu_test(
+    name = "failing_guest_test",
+    tags = ["manual"],
+    target_platform = "@llvm//platforms:linux_aarch64_musl",
+    test = ":failing_guest_test_binary",
+)
+
+sh_test(
+    name = "failing_guest_exit_code_test",
+    srcs = ["test_exit_code.sh"],
+    data = [":failing_guest_test"],
+    env = {
+        "BINARY": "$(rootpath :failing_guest_test)",
+        "EXPECTED_EXIT_CODE": "3",
+    },
+    tags = ["no-remote"],
+)
 
 # Uses the public prebuilt labels instead of a toolchain, the way a downstream
 # test harness that shells out to QEMU does.
@@ -130,6 +185,10 @@ test_suite(
         ":hello_{}_qemu_test".format(name)
         for name in SMOKE_PLATFORMS
     ] + [
+        ":guest_{}_test".format(machine)
+        for machine in GUEST_TEST_PLATFORMS
+    ] + [
+        ":failing_guest_exit_code_test",
         ":qemu_prebuilt_labels_test",
         ":qemu_system_qmp_smoke_test",
         ":qemu_system_riscv64_qmp_smoke_test",
