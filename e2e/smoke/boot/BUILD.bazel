@@ -19,6 +19,7 @@ genrule(
     outs = [
         "boot_ok.img",
         "triple_fault.img",
+        "aarch64_poweroff.bin",
     ],
     cmd = "$(execpath :boot_images) $(OUTS)",
     tools = [":boot_images"],
@@ -29,10 +30,30 @@ platform(
     constraint_values = ["@platforms//os:none"],
 )
 
+# Uses the default accelerators: KVM, falling back to TCG.
 qemu_guest_platform(
     name = "x86_baremetal",
     base = ":baremetal",
     system_target = "x86_64-softmmu",
+)
+
+qemu_guest_platform(
+    name = "x86_baremetal_tcg",
+    accel = ["tcg"],
+    base = ":baremetal",
+    system_target = "x86_64-softmmu",
+)
+
+# On an x86_64 host KVM can't run this guest, so QEMU must fall back to TCG.
+# Its accel replaces the toolchain's TCG-only default from MODULE.bazel.
+qemu_guest_platform(
+    name = "aarch64_baremetal",
+    accel = [
+        "kvm",
+        "tcg",
+    ],
+    base = ":baremetal",
+    system_target = "aarch64-softmmu",
 )
 
 _DEBUG_EXIT = [
@@ -54,6 +75,25 @@ qemu_system_test(
     name = "boot_exit_0_test",
     drives = [":triple_fault.img"],
     guest = ":x86_baremetal",
+)
+
+qemu_system_test(
+    name = "boot_tcg_only_test",
+    drives = [":boot_ok.img"],
+    guest = ":x86_baremetal_tcg",
+    qemu_args = _DEBUG_EXIT,
+    success_exit_code = 67,
+)
+
+# -cpu max, not -cpu host: host needs KVM and breaks once QEMU falls back.
+qemu_system_test(
+    name = "aarch64_poweroff_test",
+    guest = ":aarch64_baremetal",
+    kernel = ":aarch64_poweroff.bin",
+    qemu_args = [
+        "-cpu",
+        "max",
+    ],
 )
 
 # Tests that must fail, run through expect_runner.sh below.
@@ -96,6 +136,32 @@ qemu_system_test(
             {
                 "EXPECTED_RC": "0",
                 "EXPECTED_SERIAL": "BOOT_OK",
+            },
+        ),
+        (
+            "boot_default_accel_test",
+            ":boot_exit_67_test",
+            {
+                "EXPECTED_ACCEL": "kvm_or_tcg",
+                "EXPECTED_RC": "0",
+                "GUEST_ARCH": "x86_64",
+            },
+        ),
+        (
+            "boot_tcg_only_accel_test",
+            ":boot_tcg_only_test",
+            {
+                "EXPECTED_ACCEL": "tcg",
+                "EXPECTED_RC": "0",
+            },
+        ),
+        (
+            "aarch64_accel_fallback_test",
+            ":aarch64_poweroff_test",
+            {
+                "EXPECTED_ACCEL": "kvm_or_tcg",
+                "EXPECTED_RC": "0",
+                "GUEST_ARCH": "aarch64",
             },
         ),
         (
