@@ -108,7 +108,7 @@ when a payload is built.
         ),
         "accel": attr.string_list(
             configurable = False,
-            doc = "QEMU accelerators, tried in order. Defaults to the toolchain's (`tcg`).",
+            doc = "QEMU accelerators, tried in order, each passed as `-accel`. Defaults to the toolchain's, which is `[\"kvm\", \"tcg\"]` unless the toolchain sets its own. Set `[\"tcg\"]` for reproducible runs.",
         ),
     },
 )

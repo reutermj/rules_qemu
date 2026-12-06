@@ -36,13 +36,10 @@ platform(
     constraint_values = ["@platforms//os:none"],
 )
 
-# A guest that boots its own disk.
+# A guest that boots its own disk, on TCG only.
 qemu_guest_platform(
     name = "x86_disk",
-    accel = [
-        "kvm",
-        "tcg",
-    ],
+    accel = ["tcg"],
     append = "console=ttyS0",
     base = ":linux_x86_64",
     disk = ":guest_disk.img",

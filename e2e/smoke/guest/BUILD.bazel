@@ -45,10 +45,7 @@ alias(
 # configuration test covers the whole reset list.
 qemu_guest_platform(
     name = "ubuntu",
-    accel = [
-        "kvm",
-        "tcg",
-    ],
+    accel = ["tcg"],
     append = "console=ttyS0 root=/dev/vda",
     base = ":linux_x86_64",
     bios = "images/bios.bin",
@@ -175,10 +172,7 @@ shared_config_test(
 guest_settings_test(
     name = "ubuntu_settings_test",
     expected = json.encode({
-        "accel": [
-            "kvm",
-            "tcg",
-        ],
+        "accel": ["tcg"],
         "append": "console=ttyS0 root=/dev/vda",
         "bios": "bios.bin",
         "disk": "ubuntu.img",
@@ -195,7 +189,10 @@ guest_settings_test(
 guest_settings_test(
     name = "debian_settings_test",
     expected = json.encode({
-        "accel": ["tcg"],
+        "accel": [
+            "kvm",
+            "tcg",
+        ],
         "append": "",
         "bios": None,
         "disk": "debian.img",
@@ -211,6 +208,7 @@ guest_settings_test(
 guest_settings_test(
     name = "arm_settings_test",
     expected = json.encode({
+        "accel": ["tcg"],
         "disk": "arm.img",
         "emulator": "qemu-system-aarch64",
         "machine": "virt",

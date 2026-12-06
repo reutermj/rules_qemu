@@ -71,7 +71,9 @@ def _disk_guest_test_impl(ctx):
     _assert_contains(env, resolve, "/bin/qemu-system-x86_64')\"")
     _assert_contains(env, resolve, "/share/qemu')\"")
     _assert_contains(env, args, "  '-L'\n  \"${system_data}\"\n")
-    _assert_contains(env, args, "  '-machine'\n  'pc'\n  '-accel'\n  'kvm'\n  '-accel'\n  'tcg'\n")
+
+    # The guest's accel replaces the toolchain's.
+    _assert_contains(env, args, "  '-machine'\n  'pc'\n  '-accel'\n  'tcg'\n  '-nodefaults'\n")
     _assert_contains(env, args, "\n".join([
         "  '-nodefaults'",
         "  '-display'",
@@ -120,8 +122,8 @@ def _kernel_guest_test_impl(ctx):
 
     _assert_contains(env, resolve, "/bin/qemu-system-aarch64')\"")
 
-    # Machine and accel default to the toolchain's.
-    _assert_contains(env, args, "  '-machine'\n  'virt'\n  '-accel'\n  'tcg'\n  '-nodefaults'\n")
+    # Machine and accel default to the toolchain's: KVM, falling back to TCG.
+    _assert_contains(env, args, "  '-machine'\n  'virt'\n  '-accel'\n  'kvm'\n  '-accel'\n  'tcg'\n  '-nodefaults'\n")
     _assert_contains(env, args, "  '-bios'\n  \"${bios}\"\n  '-kernel'\n  \"${kernel}\"\n  '-initrd'\n  \"${initrd}\"\n  '-append'\n  'earlycon'")
 
     # The target's kernel and initrd replace the guest's.

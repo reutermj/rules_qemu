@@ -32,6 +32,13 @@ qemu.system_toolchain(
     system_target = "x86_64-softmmu",
     target_settings = ["//:qemu_system_target_x86_64"],
 )
+
+# Sets its own accelerators, which guests without accel take.
+qemu.system_toolchain(
+    accel = ["tcg"],
+    system_target = "aarch64-softmmu",
+    target_settings = ["//:qemu_system_target_x86_64"],
+)
 use_repo(
     qemu,
     "qemu_prebuilts",
