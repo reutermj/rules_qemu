@@ -1,0 +1,128 @@
+load("@rules_python//python:py_binary.bzl", "py_binary")
+load("@rules_qemu//qemu:defs.bzl", "qemu_guest_platform", "qemu_system_test")
+load("@rules_shell//shell:sh_test.bzl", "sh_test")
+
+py_binary(
+    name = "boot_images",
+    srcs = [
+        "boot_images.py",
+        "//:system_x86_boot_smoke.py",
+    ],
+    imports = [".."],
+    main = "boot_images.py",
+    python_version = "3.12",
+    deps = ["@rules_python//python/runfiles"],
+)
+
+genrule(
+    name = "images",
+    outs = [
+        "boot_ok.img",
+        "triple_fault.img",
+    ],
+    cmd = "$(execpath :boot_images) $(OUTS)",
+    tools = [":boot_images"],
+)
+
+platform(
+    name = "baremetal",
+    constraint_values = ["@platforms//os:none"],
+)
+
+qemu_guest_platform(
+    name = "x86_baremetal",
+    base = ":baremetal",
+    system_target = "x86_64-softmmu",
+)
+
+_DEBUG_EXIT = [
+    "-device",
+    "isa-debug-exit,iobase=0xf4,iosize=0x01",
+]
+
+# The guest reports 0x21 through isa-debug-exit, which QEMU exits with as 67.
+qemu_system_test(
+    name = "boot_exit_67_test",
+    drives = [":boot_ok.img"],
+    guest = ":x86_baremetal",
+    qemu_args = _DEBUG_EXIT,
+    success_exit_code = 67,
+)
+
+# A guest that triple-faults makes QEMU exit 0 under -no-reboot.
+qemu_system_test(
+    name = "boot_exit_0_test",
+    drives = [":triple_fault.img"],
+    guest = ":x86_baremetal",
+)
+
+# Tests that must fail, run through expect_runner.sh below.
+qemu_system_test(
+    name = "boot_wrong_code",
+    drives = [":boot_ok.img"],
+    guest = ":x86_baremetal",
+    qemu_args = _DEBUG_EXIT,
+    success_exit_code = 1,
+    tags = ["manual"],
+)
+
+qemu_system_test(
+    name = "boot_unreported_exit",
+    drives = [":triple_fault.img"],
+    guest = ":x86_baremetal",
+    success_exit_code = 67,
+    tags = ["manual"],
+)
+
+# Without the debug-exit device the guest halts forever after BOOT_OK.
+qemu_system_test(
+    name = "boot_hangs",
+    drives = [":boot_ok.img"],
+    guest = ":x86_baremetal",
+    tags = ["manual"],
+)
+
+[
+    sh_test(
+        name = name,
+        srcs = ["expect_runner.sh"],
+        data = [runner],
+        env = {"RUNNER": "$(rootpath {})".format(runner)} | env,
+    )
+    for name, runner, env in [
+        (
+            "boot_passes_and_logs_serial_test",
+            ":boot_exit_67_test",
+            {
+                "EXPECTED_RC": "0",
+                "EXPECTED_SERIAL": "BOOT_OK",
+            },
+        ),
+        (
+            "boot_wrong_code_fails_test",
+            ":boot_wrong_code",
+            {
+                "EXPECTED_RC": "1",
+                "EXPECTED_SERIAL": "BOOT_OK",
+                "EXPECTED_STDERR": "rules_qemu: guest exited 67, expected 1",
+            },
+        ),
+        (
+            "boot_unreported_exit_fails_test",
+            ":boot_unreported_exit",
+            {
+                "EXPECTED_RC": "1",
+                "EXPECTED_STDERR": "rules_qemu: guest exited 0, expected 67",
+            },
+        ),
+        (
+            "boot_sigterm_stops_qemu_test",
+            ":boot_hangs",
+            {
+                "EXPECTED_RC": "143",
+                "EXPECTED_STDERR": "rules_qemu: stopped QEMU on SIGTERM",
+                "STOP_AFTER_SERIAL": "BOOT_OK",
+            },
+        ),
+    ]
+]
